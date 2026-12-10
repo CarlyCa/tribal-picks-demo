@@ -1,4 +1,4 @@
-const analyticsChoices = {left:'', right:'', question:0, pollEpisode:''};
+const analyticsChoices = {left:'', right:''};
 let analyticsUnlockTimer;
 
 function analyticsSources() {
@@ -133,25 +133,18 @@ function scoreCompare(episodes, episode, chooser) {
       otherEpisodes.map(chart).join('') + '</details>' : '') + '</section>';
 }
 
-function pollChart(polls, key) {
-  if (analyticsChoices.pollEpisode !== key) {
-    analyticsChoices.pollEpisode = key;
-    const immunity = polls.findIndex(poll => /win individual immunity/i.test(poll.prompt));
-    analyticsChoices.question = Math.max(0, immunity);
-  }
-  const poll = polls[analyticsChoices.question] ?? polls[0];
+function pollChart(poll) {
+  const question = poll.prompt.replace(/\s*\(\+\d+[^)]*\)\s*$/i, '');
   const percent = count => new Intl.NumberFormat(undefined, {
     style:'percent', maximumFractionDigits:1
   }).format(count / poll.total);
-  return '<section class="analytics-body poll-chart"><form id="analytics-question">' +
-    field('Question', select('question', polls.map((item, index) => [index,
-      item.prompt.replace(/\s*\(\+\d+[^)]*\)\s*$/i, '')]), analyticsChoices.question)) + '</form>' +
+  return '<article class="poll-chart"><h2>' + escapeHTML(question) + '</h2>' +
     '<p class="poll-meta">' + poll.total + (poll.total === 1 ? ' ballot' : ' ballots') +
     (poll.multi ? ' · More than one pick per ballot' : '') + '</p><ul>' +
     poll.options.slice().sort((a, b) => b.count - a.count).map(({option, count}) =>
       '<li><span>' + escapeHTML(label(option)) + '</span><span class="bar-track" aria-hidden="true">' +
       '<i style="--fill:' + (count / poll.total * 100).toFixed(2) + '%"></i></span><b>' +
-      percent(count) + ' <small>· ' + count + '</small></b></li>').join('') + '</ul></section>';
+          percent(count) + ' <small>· ' + count + '</small></b></li>').join('') + '</ul></article>';
 }
 
 function analyticsURL(source, episode, mode) {
@@ -213,7 +206,8 @@ function analyticsPage(sourceId, number, view) {
       (archivePoll ? '<a class="analytics-extra" href="#analytics/redraft/12/picks">Episode 12 poll</a>' : '') + '</nav>' : '') +
     (active === 'recap' ? episodeMovement(episodes, episode) :
       active === 'compare' ? scoreCompare(episodes, episode, key) :
-      active === 'picks' ? pollChart(polls, key + '/' + episode.number) : pendingEpisode(episode));
+      active === 'picks' ? '<section class="analytics-body poll-grid" aria-label="Question results">' +
+        polls.map(pollChart).join('') + '</section>' : pendingEpisode(episode));
 }
 
 function changeAnalytics(target) {
@@ -227,8 +221,6 @@ function changeAnalytics(target) {
     const values = new FormData(form);
     analyticsChoices.left = values.get('left');
     analyticsChoices.right = values.get('right');
-  } else if (form?.id === 'analytics-question') {
-    analyticsChoices.question = Number(target.value);
   } else {
     return false;
   }

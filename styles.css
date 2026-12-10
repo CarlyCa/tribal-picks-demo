@@ -252,7 +252,6 @@ label.draft-card { cursor: pointer; }
 .season-compare { margin-top: 1rem; }
 .season-compare summary { color: var(--sand); cursor: pointer; }
 .season-compare > div { margin-top: .6rem; }
-.poll-chart #analytics-question { max-width: 42rem; }
 .poll-chart .poll-meta { font-size: .875rem; }
 .poll-chart ul { max-width: 56rem; margin-left: 0; }
 .poll-chart li { padding-block: .45rem; border-bottom: 1px solid var(--rule); }
@@ -408,6 +407,12 @@ main > .ballot-sheet{width:min(54rem,var(--frame));padding:1.4rem 0 0;scroll-mar
 .episode-score-segment #event-rows{margin:.7rem 0}
 .episode-score-publish{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:1rem 0}
 .episode-score-publish p{max-width:35rem;margin:0}
+.poll-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(1.3rem,3.5vw,3.25rem)}
+.poll-grid .poll-chart{min-width:0;padding:.95rem 0 1rem;border-bottom:1px solid var(--rule)}
+.poll-grid h2{font-size:1.15rem;line-height:1.35;margin:0 0 .15rem}
+.poll-grid .poll-chart li{grid-template-columns:minmax(6.8rem,1.15fr) minmax(1.8rem,1fr) minmax(4rem,max-content)}
+.poll-grid .poll-chart li span:first-child{overflow-wrap:anywhere}
+@media(max-width:800px){.poll-grid{grid-template-columns:1fr}}
 
 .pages-demo {position:relative;z-index:5;display:flex;justify-content:space-between;gap:.65rem;flex-wrap:wrap;
   align-items:center;padding:.55rem var(--gutter);background:#212f34;border-bottom:1px solid #718580}

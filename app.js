@@ -112,12 +112,27 @@ function membershipPanel() {
     '<p>Sign in or create an account to request a spot.</p><div class="row">' +
     '<a class="button" href="#signin">Sign in</a><a href="#register">Create an account</a></div></section>';
   if (state.league.membership === 'pending') return '<section class="panel"><h2>Request sent</h2>' +
-    '<p>Your request is waiting for the host’s approval. Check back here for your draft access.</p>' +
+    '<p>Your request is waiting for the host’s approval. Once approved, you can play in this league all season.</p>' +
     '<button class="secondary" data-command="check-membership">Check status</button></section>';
   if (state.league.membership === 'declined') return '<section class="panel"><h2>Request declined</h2>' +
     '<p>The host declined your request to join this league.</p></section>';
-  return '<section class="panel"><h2>Request a spot</h2><p>Once the host approves your request, you can draft a roster and submit weekly picks.</p>' +
+  return '<section class="panel"><h2>Request a spot</h2><p>Join once to draft a roster and submit weekly picks throughout the season.</p>' +
     '<button data-command="join-league">Request to join</button></section>';
+}
+
+function weeklyAccess() {
+  if (!state.name) return '<section class="panel"><h2>Sign in to make picks</h2>' +
+    '<p>If you’ve already joined this league, sign in with the same account.</p>' +
+    '<div class="row"><a class="button" href="#signin">Sign in</a>' +
+    '<a href="#league">My league</a></div></section>';
+  const pending = state.league.membership === 'pending';
+  const declined = state.league.membership === 'declined';
+  const title = pending ? 'League approval pending' : declined ? 'League access unavailable' : 'Join this league to play';
+  const detail = pending ? 'Your one-time request is waiting for the host. Once approved, you can make picks every week.' :
+    declined ? 'The host declined your league request.' :
+    'Request a spot from My league. Once approved, you can make picks every week.';
+  return '<section class="panel"><h2>' + title + '</h2><p>' + detail +
+    '</p><a class="button" href="#league">' + (pending ? 'View league status' : 'My league') + '</a></section>';
 }
 
 function roomURL(slug, route = 'draft') {
@@ -255,7 +270,7 @@ function picks() {
       (round.answers ? board(round.weekly, 'Episode prediction points') : '') +
       (round.draftResults ? draftBreakdown(round) + board(round.draftWeekly, 'Episode draft points') : '');
   }
-  if (state.league.membership !== 'approved') return content + membershipPanel();
+  if (state.league.membership !== 'approved') return content + weeklyAccess();
   return content + ballotForm(round);
 }
 
@@ -358,6 +373,53 @@ function draftScoring(round) {
       eventRow(categories, event)).join('') + '</div><div class="row">' +
     '<button type="button" class="secondary" data-command="add-event" data-id="' + round.id + '">Add event</button>' +
     '<small>Leave blank if there were no scoring events.</small></div></section>';
+}
+
+function workbookScoringPanel(round) {
+  if (!state.league.platformScoring || !state.league.platformAvailable) return '';
+  return '<section class="episode-score-segment"><div class="host-episode-heading">' +
+    '<div><h3>Season 51 workbook results</h3><p>Load recorded castaway events and any matching answer suggestions.</p></div>' +
+    '<button type="button" class="secondary" data-command="load-platform-results" data-id="' +
+    round.id + '">Load workbook results</button></div><div id="platform-score-review" aria-live="polite"></div></section>';
+}
+
+async function loadWorkbookResults(button) {
+  button.disabled = true;
+  try {
+    const id = Number(button.dataset.id);
+    const result = await request('platform-episode-results', {id});
+    const round = state.rounds.find(item => item.id === id);
+    const form = button.form;
+    const rows = form.querySelector('#event-rows');
+    const categories = round.draftResults?.categories ?? state.league.categories;
+    const seen = new Set([...form.querySelectorAll('.event-row')].map(row =>
+      JSON.stringify([row.querySelector('[name="category"]').value, row.querySelector('[name="castaway"]').value])));
+    const added = rows ? result.events.filter(event => !seen.has(JSON.stringify([event.category, event.castaway]))) : [];
+    if (rows) rows.insertAdjacentHTML('beforeend', added.map(event => eventRow(categories, event)).join(''));
+    const suggested = [];
+    const values = new FormData(form);
+    for (const [index, options] of Object.entries(result.answers)) {
+      if (values.has('void' + index) || values.has('q' + index)) continue;
+      for (const input of form.querySelectorAll('[name="q' + Number(index) + '"]')) {
+        if (options.includes(input.value)) input.checked = true;
+      }
+      suggested.push({question:round.questions[index].prompt, options});
+    }
+    const skipped = rows ? result.events.length - added.length : 0;
+    form.querySelector('#platform-score-review').innerHTML = '<p>Loaded ' + added.length +
+      ' draft ' + (added.length === 1 ? 'event' : 'events') + ' and ' + suggested.length +
+      ' suggested ' + (suggested.length === 1 ? 'answer' : 'answers') + '. Review before publishing.</p>' +
+      (skipped ? '<p>' + skipped + ' existing draft entries kept.</p>' : '') +
+      (!rows && result.events.length ? '<p>Lock the draft and set roster categories to add workbook events.</p>' : '') +
+      (suggested.length ? '<ul>' + suggested.map(item => '<li>' + escapeHTML(item.question) + ' <strong>' +
+        escapeHTML(item.options.map(label).join(', ')) + '</strong></li>').join('') + '</ul>' : '') +
+      (result.review.length ? '<details open><summary>' + result.review.length + ' workbook entries need review</summary><ul>' +
+        result.review.map(event => '<li>' + escapeHTML(label(event.castaway)) + ' · ' +
+          escapeHTML(event.category) + ' · ' + signedPoints(event.points) + ' in the workbook. ' +
+          escapeHTML(event.reason) + '</li>').join('') + '</ul></details>' : '');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function cast() {
@@ -622,7 +684,8 @@ function host() {
     '<div class="host-episode-heading"><div><p class="eyebrow">Episode ' + round.episode +
     '</p><h2>Score ' + escapeHTML(round.title) + '</h2></div>' +
     action('cancel-editor', 'Back to episode') + '</div>' +
-    '<form id="scoring" class="panel" data-id="' + round.id + '">' + draftScoring(round) +
+    '<form id="scoring" class="panel" data-id="' + round.id + '">' + workbookScoringPanel(round) +
+    draftScoring(round) +
     '<section class="episode-score-segment"><h3>Weekly form answer key</h3>' +
     '<p>Select all accepted answers, including ties. Void questions that did not apply.</p>' +
     round.questions.map((q, i) => '<fieldset><legend>' + heading(q) + '</legend>' +
@@ -678,7 +741,12 @@ function leagueTools(showMembers) {
       (group ? '<h3>' + escapeHTML(group) + '</h3>' : '') + rules.map(categoryRow).join('')).join('') +
     '</div><div class="row">' +
     '<button type="button" class="secondary" data-command="add-category">Add category</button>' +
-    '<button>Save draft categories</button></div></form></section>';
+    '<button>Save draft categories</button></div></form></section>' +
+    (state.league.platformAvailable ? '<section class="panel"><form id="platform-scoring">' +
+      '<h2>Platform scoring</h2><p>Use Season 51 workbook results to fill draft events and supported answers for review. ' +
+      'Your league’s point values still apply.</p><label><input type="checkbox" name="enabled"' +
+      (state.league.platformScoring ? ' checked' : '') +
+      '> Use workbook results</label><div class="row"><button>Save scoring mode</button></div></form></section>' : '');
 }
 
 function rosterMatrix(rosters) {
@@ -873,6 +941,8 @@ app.addEventListener('submit', async event => {
         ({name:name.trim(), points:Number(points[i]), group:groups[i]}));
       await update('categories', {categories}, 'Draft categories saved.');
     }
+    if (form.id === 'platform-scoring') await update('platform-scoring', {enabled:values.has('enabled')},
+      values.has('enabled') ? 'Workbook scoring enabled.' : 'Workbook scoring disabled.');
     if (form.id === 'draft-roster') await update('draft-picks',
       {choices:values.getAll('castaway')}, 'Your roster is saved.');
     if (form.id === 'entry') {
@@ -978,6 +1048,9 @@ app.addEventListener('click', async event => {
     } else if (command === 'score-episode') {
       hostRound = id;
       hostMode = 'score';
+    } else if (command === 'load-platform-results') {
+      await loadWorkbookResults(button);
+      return;
     } else if (command === 'preview-ballot') {
       draft = readDraft();
       preparePreview(draft);

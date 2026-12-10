@@ -58,6 +58,17 @@ function decodeRoute(value) {
   catch { return ''; }
 }
 
+function publicFormPage(number) {
+  const form = publicForms[number];
+  if (!form) return hero('Season forms', 'Season 51') +
+    '<section class="panel"><p>No public ballots are available for this episode.</p>' +
+    '<a href="#standings/archive/redraft">Season standings</a></section>';
+  return hero('Season forms', 'Season 51 · Workbook responses') +
+    '<section class="panel"><p>Recorded picks and scores from the workbook. Episode 12 is available as aggregate results.</p>' +
+    '<a href="#analytics/redraft/12/picks">Episode 12 pick charts</a></section>' +
+    responseReview(form, true, true);
+}
+
 function liveSeason(name) {
   const team = state.combined.find(row => row.name === name);
   const back = '<p class="season-back"><a href="#standings">Back to standings</a></p>';
@@ -98,7 +109,10 @@ function archivePage(trackId, teamId) {
         encodeURIComponent(team.id) + '">' + escapeHTML(team.name) + '</a></td><td>' +
         team.points + '</td></tr>';
     }).join('');
-    return hero('Season 51 archive', (seasonArchive.title ?? state.room.title) + ' · Workbook standings') + back +
+    const ballotLinks = Object.values(publicForms).map(form =>
+      '<a href="#standings/archive/forms/' + form.episode + '">Episode ' + form.episode + ' ballots</a>').join('');
+    return hero('Season 51 archive', (seasonArchive.title ?? state.room.title) + ' · Workbook standings') +
+      '<div class="row season-back"><a href="#standings/overall">Live standings</a>' + ballotLinks + '</div>' +
       '<nav class="section-nav" aria-label="Archived standings">' + tabs + '</nav>' +
       '<section class="panel"><h2>' + escapeHTML(track.label) + '</h2>' +
       '<p>Select a team to see its season scorecard.</p><div class="table-wrap"><table>' +

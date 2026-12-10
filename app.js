@@ -2,6 +2,7 @@ const app = document.querySelector('#app');
 let state;
 let directory;
 let seasonArchive;
+let publicForms = {};
 let importedForms = {};
 let draft;
 let hostRound;
@@ -597,8 +598,8 @@ function responseAnswer(pick) {
   return escapeHTML(pick?.map(label).join(', ') || '—');
 }
 
-function responseReview(round, imported = false) {
-  const {questions, answers, responses} = hostResponses;
+function responseReview(round, imported = false, publicView = false) {
+  const {questions, answers, responses} = publicView ? round : hostResponses;
   const controls = '<form id="response-filter">' +
     field('Show answers for', select('response-question', [
       ...questions.map((q, i) => [String(i), (i + 1) + '. ' + q.prompt]),
@@ -607,8 +608,9 @@ function responseReview(round, imported = false) {
   const title = '<div class="host-episode-heading"><div><p class="eyebrow">Episode ' + round.episode +
     '</p><h2>Responses · ' + escapeHTML(round.title) + '</h2><p>' + responses.length +
     (responses.length === 1 ? ' ballot' : ' ballots') + '</p></div>' +
-    '<button class="secondary" data-command="' + (imported ? 'host-forms">All forms' : 'cancel-editor">Back to form') +
-    '</button></div>';
+    (publicView ? '<a class="button secondary" href="#standings/archive/redraft">Season standings</a>' :
+      '<button class="secondary" data-command="' + (imported ? 'host-forms">All forms' : 'cancel-editor">Back to form') +
+      '</button>') + '</div>';
   if (!responses.length) return '<section class="panel">' + title + '<p>No one submitted this form.</p></section>';
   const key = index => answers === null ? imported ? 'Not included in workbook' : 'Not scored yet' :
     answers[index] === null ? 'Voided' : responseAnswer(answers[index]);
@@ -780,6 +782,7 @@ function render() {
   const scoreView = /^standings(?:\/(overall|draft|predictions))?$/.exec(route);
   const teamView = /^standings\/team\/([^/]+)$/.exec(route);
   const archiveView = /^standings\/archive\/(original|redraft|predictions)(?:\/(\d+))?$/.exec(route);
+  const publicForm = /^standings\/archive\/forms\/(\d+)$/.exec(route);
   const analyticsView = /^analytics(?:\/(live(?:-draft|-predictions)?|original|redraft|predictions)(?:\/(\d+)(?:\/(recap|compare|picks))?)?)?$/.exec(route);
   const episodeLink = /^picks\/(\d+)$/.exec(route);
   if (episodeLink) pickRound = Number(episodeLink[1]);
@@ -797,7 +800,7 @@ function render() {
   });
   document.querySelectorAll('header nav a').forEach(a => {
     if (a.hash === '#' + (profile ? 'cast' : episodeLink ? 'picks' :
-      scoreView || teamView || archiveView ? 'standings' : analyticsView ? 'analytics' :
+      scoreView || teamView || archiveView || publicForm ? 'standings' : analyticsView ? 'analytics' :
       route === 'draft' ? 'rooms' : route)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
@@ -809,6 +812,7 @@ function render() {
       route === 'draft' ? draftRoom() : route === 'cast' ? cast() :
       profile ? castProfile(route.slice(5)) : route === 'host' ? host() :
       analyticsView ? analyticsPage(analyticsView[1], analyticsView[2], analyticsView[3]) :
+      publicForm ? publicFormPage(publicForm[1]) :
       archiveView ? archivePage(archiveView[1], archiveView[2]) :
       teamView ? liveSeason(decodeRoute(teamView[1])) :
       scoreView ? (!scoreView[1] && seasonArchive && !state.combined.length ?
@@ -1162,6 +1166,7 @@ async function load() {
     notice = error.message;
   }
   if (state.archiveAvailable) seasonArchive = await request('season-archive');
+  if (state.publicFormsAvailable) publicForms = await request('public-forms');
   if (state.archiveFormsAvailable) importedForms = await request('season-form-archive');
   render();
   refreshNotifications();

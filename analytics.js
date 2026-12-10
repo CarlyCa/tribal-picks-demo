@@ -193,7 +193,8 @@ function analyticsPage(sourceId, number, view) {
   const selector = '<form id="analytics-controls"><label class="analytics-source"><span>Leaderboard</span>' +
     select('source', [...sources].map(([id, source]) => [id, source.name]), key) + '</label></form>';
   const archivePoll = seasonArchive?.polls?.['12'] && !(key === 'redraft' && episode?.number === 12);
-  return '<section class="analytics-mast"><div><p class="eyebrow">Analytics · ' + escapeHTML(state.room.title) +
+  const title = key.startsWith('live') ? state.room.title : seasonArchive?.title ?? state.room.title;
+  return '<section class="analytics-mast"><div><p class="eyebrow">Analytics · ' + escapeHTML(title) +
     '</p><h1>' + (episode ? 'Episode ' + episode.number : 'League analytics') + '</h1>' +
     (episode?.title ? '<p>' + escapeHTML(episode.title) + '</p>' : '') + '</div>' + selector + '</section>' +
     (episodes.length > 1 ? '<nav class="analytics-episodes" aria-label="Episodes">' + episodes.map(item =>

@@ -98,7 +98,7 @@ function archivePage(trackId, teamId) {
         encodeURIComponent(team.id) + '">' + escapeHTML(team.name) + '</a></td><td>' +
         team.points + '</td></tr>';
     }).join('');
-    return hero('Season 51 archive', state.room.title + ' · Workbook standings') + back +
+    return hero('Season 51 archive', (seasonArchive.title ?? state.room.title) + ' · Workbook standings') + back +
       '<nav class="section-nav" aria-label="Archived standings">' + tabs + '</nav>' +
       '<section class="panel"><h2>' + escapeHTML(track.label) + '</h2>' +
       '<p>Select a team to see its season scorecard.</p><div class="table-wrap"><table>' +

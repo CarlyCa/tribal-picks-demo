@@ -1,3 +1,5 @@
-# Tribal Picks demo
+# Tribal Picks
 
-Interactive preview with fictional league data. Changes are stored in the current browser.
+Real Season 51 standings, castaway scoring, and aggregate pick charts. The public archive excludes individual ballots, email addresses, and payment data.
+
+Practice uses fictional league data. Changes are stored in the current browser.

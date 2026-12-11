@@ -39,6 +39,7 @@ const controls = (q, i, chosen, scoring = false) => '<div class="row">' + q.opti
 const publishedRounds = () => state.rounds.filter(round => round.status !== 'Draft');
 
 function accountForm(register, returnTo) {
+  const joinRoute = returnTo === 'leagues' ? '/leagues' : '';
   return '<section class="panel account-panel"><h2>' + (register ? 'Create your account' : 'Welcome back') +
     '</h2><form id="account" data-action="' + (register ? 'register' : 'signin') +
     '" data-return="' + returnTo + '">' +
@@ -46,9 +47,9 @@ function accountForm(register, returnTo) {
     field('Email', '<input type="email" name="email" autocomplete="email" maxlength="254" required>') +
     field('Password', '<input type="password" name="password" autocomplete="' +
       (register ? 'new-password' : 'current-password') + '" minlength="8" maxlength="128" required>') +
-    '<button>' + (register ? 'Join the league' : 'Sign in') + '</button></form><p>' +
-    (register ? 'Already playing? <a href="#signin">Sign in</a>' :
-      'New to Tribal Picks? <a href="#register">Create an account</a>') + '</p></section>';
+    '<button>' + (register ? 'Create account' : 'Sign in') + '</button></form><p>' +
+    (register ? 'Already playing? <a href="#signin' + joinRoute + '">Sign in</a>' :
+      'New to Tribal Picks? <a href="#register' + joinRoute + '">Create an account</a>') + '</p></section>';
 }
 
 function landing(register = false, signin = false, returnTo = 'league') {
@@ -56,7 +57,7 @@ function landing(register = false, signin = false, returnTo = 'league') {
     '<h1>SURVIVOR FANTASY</h1>' +
     (register || signin ? accountForm(register, returnTo) :
     '<p>Outwit. Outplay. Outlast.</p>') +
-    (register || signin ? '' : '<div class="row"><a class="button" href="#register">Join the league</a>' +
+    (register || signin ? '' : '<div class="row"><a class="button" href="#leagues">Find a league</a>' +
       '<a class="button secondary" href="#signin">Sign in</a></div>') + '</div></section>';
 }
 
@@ -71,7 +72,7 @@ function league() {
   return '<section class="hero league-hero"><p class="eyebrow">My league · Survivor 51</p><h1>' +
     escapeHTML(state.room.title) + '</h1>' +
     '<p>Welcome back, ' + escapeHTML(state.name) + '.</p>' +
-    '<div class="row"><a class="button" href="#draft">Draft room</a>' +
+    '<div class="row"><a class="button" href="#draft">Draft</a>' +
     '<a class="button secondary" href="#picks">' + (round?.mine ? 'View my picks' : 'Weekly picks') + '</a>' +
     (me ? '<a class="button secondary" href="#standings/team/' +
       encodeURIComponent(state.name) + '">My season</a>' : '') + '</div></section>' +
@@ -118,25 +119,25 @@ function membershipPanel() {
   if (state.league.membership === 'declined') return '<section class="panel"><h2>Request declined</h2>' +
     '<p>The host declined your request to join this league.</p></section>';
   return '<section class="panel"><h2>Request a spot</h2><p>Join once to draft a roster and submit weekly picks throughout the season.</p>' +
-    '<button data-command="join-league">Request to join</button></section>';
+    '<a class="button" href="#leagues">My leagues</a></section>';
 }
 
 function weeklyAccess() {
   if (!state.name) return '<section class="panel"><h2>Sign in to make picks</h2>' +
     '<p>If you’ve already joined this league, sign in with the same account.</p>' +
     '<div class="row"><a class="button" href="#signin">Sign in</a>' +
-    '<a href="#league">My league</a></div></section>';
+    '<a href="#leagues">My leagues</a></div></section>';
   const pending = state.league.membership === 'pending';
   const declined = state.league.membership === 'declined';
   const title = pending ? 'League approval pending' : declined ? 'League access unavailable' : 'Join this league to play';
   const detail = pending ? 'Your one-time request is waiting for the host. Once approved, you can make picks every week.' :
     declined ? 'The host declined your league request.' :
-    'Request a spot from My league. Once approved, you can make picks every week.';
+    'Request a spot from My leagues. Once approved, you can make picks every week.';
   return '<section class="panel"><h2>' + title + '</h2><p>' + detail +
-    '</p><a class="button" href="#league">' + (pending ? 'View league status' : 'My league') + '</a></section>';
+    '</p><a class="button" href="#leagues">' + (pending ? 'View league status' : 'My leagues') + '</a></section>';
 }
 
-function roomURL(slug, route = 'draft') {
+function roomURL(slug, route = 'league') {
   return '?room=' + encodeURIComponent(slug) + '#' + route;
 }
 
@@ -183,27 +184,46 @@ document.querySelector('#notifications')?.addEventListener('click', async event 
   }
 });
 
-function draftDirectory() {
-  const rooms = directory.rooms;
-  return hero('Draft rooms', '') +
-    '<div class="room-layout"><section class="panel"><div class="section-heading"><h2>Find a room</h2></div>' +
-    field('Search room names', '<input type="search" id="room-search" autocomplete="off">') +
-    '<p id="room-count" role="status">' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms') + '</p>' +
-    '<div class="room-list">' + rooms.map(room => '<article class="room-card" data-room-title="' +
-      escapeHTML(room.title) + '"><div><h3>' + escapeHTML(room.title) + '</h3><p>' +
-      (room.visibility === 'public' ? 'Public' : 'Private') +
-      (room.owner ? ' · You host' : room.joined ? ' · In your rooms' : '') + '</p></div><div class="row">' +
-      '<a class="button secondary" href="' + roomURL(room.slug) + '">Open room</a>' +
-      (room.owner ? '<a href="' + roomURL(room.slug, 'host') + '">Manage</a>' : '') +
-      '</div></article>').join('') + '</div></section><div>' +
-    (directory.signedIn ? '<details class="panel room-action"><summary>Join a private room</summary><form id="room-invite">' +
+function leagueDirectory() {
+  const joined = room => room.owner || room.membership === 'approved' || room.membership === 'pending';
+  const card = room => {
+    const status = room.owner ? 'You host' : room.membership === 'approved' ? 'Member' :
+      room.membership === 'pending' ? 'Approval pending' : room.membership === 'declined' ? 'Request declined' : '';
+    const open = '<a class="button secondary" href="' + roomURL(room.slug) + '">' +
+      (room.membership === 'pending' ? 'View status' : 'Open league') + '</a>';
+    let action = joined(room) ? open : room.membership === 'declined' ? '' :
+      '<button type="button" data-command="directory-join" data-room="' + escapeHTML(room.slug) + '">Request to join</button>';
+    if (!directory.signedIn && !joined(room)) {
+      action = '<a class="button secondary" href="#signin/leagues">Sign in to join</a>';
+    }
+    return '<article class="room-card" data-room-title="' + escapeHTML(room.title) + '"><div><h3>' +
+      escapeHTML(room.title) + '</h3><p>' + (room.visibility === 'public' ? 'Public' : 'Private') +
+      (status ? ' · ' + status : '') + '</p></div><div class="row">' + action +
+      (room.owner ? '<a href="' + roomURL(room.slug, 'host') + '">Manage</a>' : '') + '</div></article>';
+  };
+  if (directory.readOnly) return hero('My leagues', '') + '<section class="panel">' +
+    (seasonArchive ? '<article class="room-card"><div><h2>' + escapeHTML(seasonArchive.title ?? 'Season 51') +
+      '</h2><p>Season 51 results</p></div><a class="button" href="#standings/archive/redraft">View results</a></article>' : '') +
+    (directory.signedIn ? directory.rooms.filter(joined).map(card).join('') :
+      '<p>Choose Try as a player or Try as a host above to open the practice league.</p>') + '</section>';
+  const yours = directory.rooms.filter(joined);
+  const available = directory.rooms.filter(room => !joined(room));
+  return hero('My leagues', '') +
+    '<div class="room-layout"><div>' +
+    (yours.length ? '<section class="panel"><h2>Your leagues</h2>' + yours.map(card).join('') + '</section>' : '') +
+    '<section class="panel"><h2>Find a league</h2>' +
+    field('Search leagues', '<input type="search" id="room-search" autocomplete="off">') +
+    '<p id="room-count" role="status"></p>' +
+    '<div class="room-list">' + (available.length ? available.map(card).join('') :
+      '<p>No other leagues are available right now.</p>') + '</div></section></div><div>' +
+    (directory.signedIn ? '<details class="panel room-action"><summary>Join with an invite code</summary><form id="room-invite">' +
       field('Invite code', '<input name="code" maxlength="16" autocomplete="off" required>') +
-      '<button>Request access</button></form></details><details class="panel room-action"><summary>Create a room</summary>' +
-      '<form id="room-create">' + field('Room name', '<input name="title" maxlength="70" required>') +
+      '<button>Request to join</button></form></details><details class="panel room-action"><summary>Create a league</summary>' +
+      '<form id="room-create">' + field('League name', '<input name="title" maxlength="70" required>') +
       field('Visibility', select('visibility', [['public','Public · listed in search'],['private','Private · invite code']], 'public')) +
-      '<button>Create room</button></form></details>' :
-      '<section class="panel"><h2>Have an invite code?</h2><p>Sign in to request access to a private room or create your own.</p>' +
-      '<a class="button" href="#signin">Sign in</a> <a href="#register">Create an account</a></section>') +
+      '<button>Create league</button></form></details>' :
+      '<section class="panel"><h2>Have an invite code?</h2><p>Sign in to join a private league or create your own.</p>' +
+      '<a class="button" href="#signin/leagues">Sign in</a> <a href="#register/leagues">Create an account</a></section>') +
     '</div></div>';
 }
 
@@ -211,9 +231,11 @@ function draftRoom() {
   const draft = state.league.draft;
   const size = draft.roster_size;
   const open = draft.status === 'open';
-  let content = hero('Draft room', state.room.title + ' · Season 51') +
-    '<p><a href="#rooms">Browse draft rooms</a></p>';
-  if (state.league.membership !== 'approved') return content + membershipPanel() + draftRules();
+  let content = hero('Draft', state.room.title + ' · Season 51') +
+    '<p><a href="#league">Back to league</a></p>';
+  if (state.league.membership !== 'approved') return content +
+    '<section class="panel"><p>Join the league to take part in its draft.</p>' +
+    '<a class="button" href="#leagues">My leagues</a></section>' + draftRules();
   if (draft.status === 'setup') return content + '<section class="panel"><h2>Draft opens soon</h2>' +
     '<p>The host will open the draft once the league is ready.</p></section>' + draftRules();
   if (!open && !draft.mine.length) return content + '<section class="panel"><h2>Draft closed</h2>' +
@@ -642,7 +664,7 @@ function host() {
     const intro = hero('Host dashboard', 'Manage episodes and score a league.');
     if (picker) return intro + picker;
     return intro + '<section class="panel"><h2>Manage your leagues</h2>' +
-      (directory.signedIn ? '<p>You can manage leagues you create.</p><a href="#rooms">Create a league</a>' :
+      (directory.signedIn ? '<p>You can manage leagues you create.</p><a href="#leagues">Create a league</a>' :
         '<p>Sign in to choose a league you host.</p><a class="button" href="#signin/host">Sign in as a host</a>') +
       '</section>' + (state.room.slug === 'nicole' ? '<details class="panel"><summary>Use Nicole’s host key</summary>' +
         '<form id="login">' + field('Host key', '<input name="key" type="password" required>') +
@@ -777,7 +799,9 @@ function rosterMatrix(rosters) {
 function render() {
   clearTimeout(picksWake);
   const route = location.hash.slice(1) || 'league';
-  const hostSignIn = route === 'signin/host';
+  const signIn = /^signin(?:\/(host|leagues))?$/.exec(route);
+  const signUp = /^register(?:\/(leagues))?$/.exec(route);
+  const leagues = route === 'leagues' || route === 'rooms';
   const profile = route.startsWith('cast/');
   const scoreView = /^standings(?:\/(overall|draft|predictions))?$/.exec(route);
   const teamView = /^standings\/team\/([^/]+)$/.exec(route);
@@ -786,7 +810,7 @@ function render() {
   const analyticsView = /^analytics(?:\/(live(?:-draft|-predictions)?|original|redraft|predictions)(?:\/(\d+)(?:\/(recap|compare|picks))?)?)?$/.exec(route);
   const episodeLink = /^picks\/(\d+)$/.exec(route);
   if (episodeLink) pickRound = Number(episodeLink[1]);
-  document.body.classList.toggle('full-island', route === 'signin' || hostSignIn || route === 'register' ||
+  document.body.classList.toggle('full-island', Boolean(signIn || signUp) ||
     (route === 'league' && !state.name));
   document.body.classList.toggle('cast-page', route === 'cast' || profile);
   document.querySelector('#account-nav').innerHTML = state.name ?
@@ -795,20 +819,19 @@ function render() {
   document.querySelector('#signout')?.addEventListener('click', async () => {
     try {
       await request('signout', {});
-      location.assign('#rooms');
+      location.assign(location.pathname + '#leagues');
     } catch (error) { showError(error); }
   });
   document.querySelectorAll('header nav a').forEach(a => {
     if (a.hash === '#' + (profile ? 'cast' : episodeLink ? 'picks' :
       scoreView || teamView || archiveView || publicForm ? 'standings' : analyticsView ? 'analytics' :
-      route === 'draft' ? 'rooms' : route)) a.setAttribute('aria-current', 'page');
+      route === 'draft' || route === 'league' || leagues ? 'leagues' : route)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   app.innerHTML = '<div id="error" role="alert" hidden></div>' +
     (notice ? '<p class="notice" role="status">' + escapeHTML(notice) + '</p>' : '') +
-    (route === 'league' ? league() : hostSignIn ? landing(false, true, 'host') :
-      route === 'signin' ? landing(false, true) :
-      route === 'register' ? landing(true) : route === 'rooms' ? draftDirectory() :
+    (route === 'league' ? league() : signIn ? landing(false, true, signIn[1] ?? 'league') :
+      signUp ? landing(true, false, signUp[1] ?? 'league') : leagues ? leagueDirectory() :
       route === 'draft' ? draftRoom() : route === 'cast' ? cast() :
       profile ? castProfile(route.slice(5)) : route === 'host' ? host() :
       analyticsView ? analyticsPage(analyticsView[1], analyticsView[2], analyticsView[3]) :
@@ -910,10 +933,10 @@ app.addEventListener('input', event => {
   }
   if (event.target.id !== 'room-search') return;
   const query = event.target.value.trim().toLocaleLowerCase();
-  const cards = [...app.querySelectorAll('[data-room-title]')];
+  const cards = [...app.querySelectorAll('.room-list [data-room-title]')];
   cards.forEach(card => { card.hidden = !card.dataset.roomTitle.toLocaleLowerCase().includes(query); });
   const count = cards.filter(card => !card.hidden).length;
-  app.querySelector('#room-count').textContent = count ? count + (count === 1 ? ' room' : ' rooms') : 'No matching rooms';
+  app.querySelector('#room-count').textContent = count ? count + (count === 1 ? ' league' : ' leagues') : 'No matching leagues';
 });
 
 app.addEventListener('submit', async event => {
@@ -928,7 +951,7 @@ app.addEventListener('submit', async event => {
     if (form.id === 'room-create' || form.id === 'room-invite') {
       const creating = form.id === 'room-create';
       const result = await request(creating ? 'create-room' : 'redeem-invite', Object.fromEntries(values));
-      location.assign(roomURL(result.slug, creating ? 'host' : 'draft'));
+      location.assign(roomURL(result.slug, creating ? 'host' : 'league'));
       return;
     }
     if (form.id === 'account') {
@@ -1013,8 +1036,16 @@ app.addEventListener('click', async event => {
       navigateBallot(button);
       return;
     }
-    if (command === 'join-league') {
-      await update('join', {}, '');
+    if (command === 'directory-join') {
+      button.disabled = true;
+      try {
+        await request('join', {}, button.dataset.room);
+        directory = await request('rooms');
+        notice = 'Request sent. Check My leagues for your approval status.';
+        render();
+      } finally {
+        button.disabled = false;
+      }
       return;
     } else if (command === 'host-section') {
       hostSection = button.dataset.id;
@@ -1161,7 +1192,7 @@ async function load() {
     state = await request('state');
   } catch (error) {
     if (!location.search) throw error;
-    history.replaceState(null, '', '#rooms');
+    history.replaceState(null, '', location.pathname + '#leagues');
     state = await request('state');
     notice = error.message;
   }

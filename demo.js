@@ -103,8 +103,8 @@ window.demoPublicForms = {"1": {"episode": 1, "title": "Permanent Uncertainty", 
     const data=JSON.parse(options.body??'{}');
     const result=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
     if(action==='state') return result(state());
-    if(action==='rooms') return result({signedIn:Boolean(demo.role),rooms:[{slug:'nicole',
-      title:'Sample Survivor League',visibility:'public',joined:Boolean(demo.role),owner:demo.role==='host'}]});
+    if(action==='rooms') return result({signedIn:Boolean(demo.role),readOnly:true,rooms:[{slug:'nicole',
+      title:'Sample Survivor League',visibility:'public',membership:demo.role?'approved':null,owner:demo.role==='host'}]});
     if(action==='notifications') return result({items:[]});
     if(action==='season-archive'&&season) return result(season);
     if(action==='public-forms'&&publicForms) return result(publicForms);
